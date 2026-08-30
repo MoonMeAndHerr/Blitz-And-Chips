@@ -1,6 +1,6 @@
-# 🕹️ Hijoe's Arcade
+# 🕹️ Zephyrs
 
-Welcome to **Hijoe's Arcade**! This is a custom-built, interactive Python application designed specifically for **Team Hijoe's** exhibition booth at the **Data Challenge 5.0** live pitching event at UKM. 
+Welcome to **Zephyrs**! This is a custom-built, interactive Python application designed specifically for **Team Hijoe's** exhibition booth at the **Data Challenge 5.0** live pitching event at UKM. 
 
 While our main project (*The Talent-Economy Nexus*) handles the heavy macroeconomic forecasting, this arcade interface serves as our complementary "wow" factor—designed to attract judges and audience members, offering them a gamified, hands-on experience at our booth.
 
