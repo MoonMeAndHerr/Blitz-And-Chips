@@ -1,6 +1,6 @@
 # 🕹️ Blitz and Chips
 
-Welcome to **Blitz and Chips**! A custom-built, neon CRT retro arcade written in Python & Pygame for **Team Hijoe's** exhibition booth at the **Data Challenge 5.0** live pitching event at UKM.
+Welcome to **Blitz and Chips**! A custom-built, neon CRT retro arcade written in Python & Pygame.
 
 Featuring **6 Retro Classics** (with 1P and 2P versus/co-op modes) and **5 Educational Math & Data Science Modules**, all unified under an 80s/90s synthwave arcade cabinet UI with CRT scanlines, procedural 8-bit chiptune SFX, and a persistent SQLite Hall of Fame.
 
