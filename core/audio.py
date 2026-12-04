@@ -161,6 +161,14 @@ def _build_sfx(name: str):
         "wrong": (260, 120, 0.18, "square", 0.16),
         "levelup": (523, 1568, 0.28, "square", 0.16),
         "tick": (820, 760, 0.03, "square", 0.10),
+        "laser": (980, 260, 0.085, "square", 0.13),
+        "explosion": (160, 42, 0.24, "noise", 0.20),
+        "brick": (620, 420, 0.055, "square", 0.15),
+        "hop": (340, 680, 0.06, "triangle", 0.15),
+        "boost": (260, 920, 0.12, "square", 0.13),
+        "bomb": (240, 140, 0.07, "triangle", 0.14),
+        "ufo": (740, 520, 0.14, "triangle", 0.12),
+        "shield": (420, 1120, 0.16, "triangle", 0.15),
     }
     params = presets.get(name)
     if not params:

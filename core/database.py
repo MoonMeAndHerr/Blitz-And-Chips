@@ -12,12 +12,21 @@ SCOREBOARD_GAMES = [
     "TETRIS",
     "SNAKEY (NORMAL)",
     "SNAKEY (HARD)",
+    "BREAKOUT",
+    "SPACE INVADERS",
+    "ASTEROIDS",
+    "FROGGER",
+    "LIGHT CYCLES",
+    "BOMBER BLAST",
+]
+
+LEGACY_REMOVED_GAMES = (
     "COMPUTE CORE",
     "AXIOM REALM",
     "MARKET MATRIX",
     "OPTIMIZE ENGINE",
     "STOCHASTIC SPACE",
-]
+)
 
 
 def init_db():
@@ -31,42 +40,47 @@ def init_db():
         )"""
     )
 
-    c.execute("SELECT COUNT(*) FROM scores")
-    if c.fetchone()[0] == 0:
-        base_names = [
-            "Jay",
-            "Yand",
-            "Kay",
-            "Noh",
-            "Randy",
-            "Meran",
-            "snz",
-            "b#sting0#",
-            "102AM",
-            "Amedin",
-        ]
+    # Remove deprecated educational leaderboard entries if upgrading an existing DB
+    c.executemany("DELETE FROM scores WHERE game_name=?", [(g,) for g in LEGACY_REMOVED_GAMES])
 
-        realistic_scores = {
-            "STARSHIP": [142, 115, 98, 85, 76, 62, 54, 45, 38, 29],
-            "PACMAN": [4250, 3800, 3120, 2750, 2100, 1850, 1420, 1150, 980, 850],
-            "TETRIS": [12500, 10200, 8800, 7500, 6100, 5300, 4200, 3100, 2500, 1800],
-            "MARKET MATRIX": [17540, 16200, 15850, 15200, 14800, 13500, 12100, 11500, 10800, 10100],
-            "COMPUTE CORE": [350, 310, 285, 250, 215, 180, 155, 130, 110, 95],
-            "AXIOM REALM": [120, 105, 94, 85, 76, 68, 55, 48, 41, 32],
-            "OPTIMIZE ENGINE": [450, 410, 375, 340, 315, 280, 255, 220, 195, 160],
-            "STOCHASTIC SPACE": [850, 780, 710, 650, 590, 530, 460, 410, 350, 290],
-            "SNAKEY (NORMAL)": [35000, 31200, 28500, 25000, 21000, 18500, 15000, 12500, 10000, 8500],
-            "SNAKEY (HARD)": [28000, 25500, 21000, 18000, 15500, 12000, 9500, 8000, 6500, 5000],
-        }
+    base_names = [
+        "Jay",
+        "Yand",
+        "Kay",
+        "Noh",
+        "Randy",
+        "Meran",
+        "snz",
+        "b#sting0#",
+        "102AM",
+        "Amedin",
+    ]
 
-        preset_data = []
-        for game, scores in realistic_scores.items():
+    realistic_scores = {
+        "STARSHIP": [142, 115, 98, 85, 76, 62, 54, 45, 38, 29],
+        "PACMAN": [4250, 3800, 3120, 2750, 2100, 1850, 1420, 1150, 980, 850],
+        "TETRIS": [12500, 10200, 8800, 7500, 6100, 5300, 4200, 3100, 2500, 1800],
+        "SNAKEY (NORMAL)": [35000, 31200, 28500, 25000, 21000, 18500, 15000, 12500, 10000, 8500],
+        "SNAKEY (HARD)": [28000, 25500, 21000, 18000, 15500, 12000, 9500, 8000, 6500, 5000],
+        "BREAKOUT": [9800, 8450, 7200, 6350, 5400, 4650, 3900, 3150, 2400, 1750],
+        "SPACE INVADERS": [6400, 5650, 4900, 4250, 3600, 3050, 2550, 2100, 1650, 1200],
+        "ASTEROIDS": [11200, 9600, 8350, 7100, 6050, 5100, 4250, 3400, 2650, 1900],
+        "FROGGER": [5400, 4750, 4100, 3550, 3000, 2550, 2100, 1700, 1300, 950],
+        "LIGHT CYCLES": [4800, 4200, 3650, 3100, 2650, 2200, 1800, 1450, 1100, 800],
+        "BOMBER BLAST": [7600, 6700, 5850, 5050, 4300, 3600, 2950, 2350, 1800, 1300],
+    }
+
+    preset_data = []
+    for game, scores in realistic_scores.items():
+        c.execute("SELECT COUNT(*) FROM scores WHERE game_name=?", (game,))
+        if c.fetchone()[0] == 0:
             current_names = base_names.copy()
             if "SNAKEY" not in game:
                 random.shuffle(current_names)
             for i in range(10):
                 preset_data.append((game, current_names[i], scores[i]))
 
+    if preset_data:
         c.executemany(
             "INSERT INTO scores (game_name, player_name, score) VALUES (?, ?, ?)",
             preset_data,

@@ -32,21 +32,22 @@ from core.retro_ui import (
     scale_color,
     set_crt_enabled,
 )
-from games.axiom_realm import start_game as start_axiom_realm
-from games.compute_core import start_game as start_compute_core
-from games.market_matrix import start_game as start_market_matrix
-from games.optimize_engine import start_game as start_optimize_engine
+from games.asteroids import start_asteroids
+from games.bomber_blast import start_bomber_blast
+from games.breakout import start_breakout
+from games.frogger import start_frogger
+from games.light_cycles import start_light_cycles
 from games.pacman import start_pacman
 from games.pong import start_pong
 from games.russian_roulette import start_roulette
 from games.snakey import start_snakey
+from games.space_invaders import start_space_invaders
 from games.starship import start_starship
-from games.stochastic_space import start_game as start_stochastic_space
 from games.tetris import start_tetris
 
 WIDTH, HEIGHT = 1280, 720
 
-RETRO_CATALOG = [
+RETRO_CATALOG_LEFT = [
     {
         "id": "Pong",
         "label": "PONG",
@@ -54,6 +55,7 @@ RETRO_CATALOG = [
         "icon": "pong",
         "accent": CYAN,
         "score_key": None,
+        "mode_2p": "BATTLE",
         "desc": "Neon paddle showdown — 1P vs AI or 2P Battle with rally counter & angled shots.",
     },
     {
@@ -63,6 +65,7 @@ RETRO_CATALOG = [
         "icon": "starship",
         "accent": (75, 195, 255),
         "score_key": "STARSHIP",
+        "mode_2p": "CO-OP",
         "desc": "Co-op deep space survival — Collect golden stars and weave past spinning asteroids.",
     },
     {
@@ -72,6 +75,7 @@ RETRO_CATALOG = [
         "icon": "russian_roulette",
         "accent": RED,
         "score_key": None,
+        "mode_2p": "DUEL",
         "desc": "High-tension revolver duel — Coin toss, rotating cylinder, live survival odds.",
     },
     {
@@ -81,6 +85,7 @@ RETRO_CATALOG = [
         "icon": "pacman",
         "accent": GOLD,
         "score_key": "PACMAN",
+        "mode_2p": "CO-OP",
         "desc": "5-level neon maze chaser — Grab power pellets and hunt down scared ghosts.",
     },
     {
@@ -90,6 +95,7 @@ RETRO_CATALOG = [
         "icon": "tetris",
         "accent": PURPLE,
         "score_key": "TETRIS",
+        "mode_2p": "BATTLE",
         "desc": "Classic falling tetrominoes — Ghost drop guide, rising levels & 2P garbage attacks.",
     },
     {
@@ -99,55 +105,71 @@ RETRO_CATALOG = [
         "icon": "snakey",
         "accent": GREEN,
         "score_key": "SNAKEY (NORMAL)",
+        "mode_2p": "BATTLE",
         "desc": "Normal & Hard head-swap modes — Solo, Split-Screen, or Royal Rumble arena.",
     },
 ]
 
-EDU_CATALOG = [
+RETRO_CATALOG_RIGHT = [
     {
-        "id": "Compute Core",
-        "label": "COMPUTE CORE",
-        "badge": "COMP MATH",
-        "icon": "compute_core",
-        "accent": GREEN,
-        "score_key": "COMPUTE CORE",
-        "desc": "Computational Math — Route the core into the correct answer across 3 data lanes.",
-    },
-    {
-        "id": "Axiom Realm",
-        "label": "AXIOM REALM",
-        "badge": "PURE MATH",
-        "icon": "axiom_realm",
-        "accent": PURPLE,
-        "score_key": "AXIOM REALM",
-        "desc": "Pure Math — Pilot your plasma orb through TRUE or FALSE theorem energy gates.",
-    },
-    {
-        "id": "Market Matrix",
-        "label": "MARKET MATRIX",
-        "badge": "FIN MATH",
-        "icon": "market_matrix",
-        "accent": CYAN,
-        "score_key": "MARKET MATRIX",
-        "desc": "Financial Math — Trade Long/Short, manage spread fees & survive news flash crashes.",
-    },
-    {
-        "id": "Optimize Engine",
-        "label": "OPTIMIZE ENGINE",
-        "badge": "O.R.",
-        "icon": "optimize_engine",
+        "id": "Breakout",
+        "label": "BREAKOUT",
+        "badge": "1P / 2P",
+        "icon": "breakout",
         "accent": ORANGE,
-        "score_key": "OPTIMIZE ENGINE",
-        "desc": "Operations Research — Select the MIN cost or MAX throughput lane on the fly.",
+        "score_key": "BREAKOUT",
+        "mode_2p": "CO-OP",
+        "desc": "Neon brick breaker — 5 stages, armored walls, multi-ball, fireball & wide paddle.",
     },
     {
-        "id": "Stochastic Space",
-        "label": "STOCHASTIC SPACE",
-        "badge": "STATS",
-        "icon": "stochastic_space",
+        "id": "Space Invaders",
+        "label": "SPACE INVADERS",
+        "badge": "1P / 2P",
+        "icon": "space_invaders",
+        "accent": (135, 255, 70),
+        "score_key": "SPACE INVADERS",
+        "mode_2p": "CO-OP",
+        "desc": "Alien wave shooter — Marching pixel armada, destructible bunkers & rapid-fire UFOs.",
+    },
+    {
+        "id": "Asteroids",
+        "label": "ASTEROIDS",
+        "badge": "1P / 2P",
+        "icon": "asteroids",
         "accent": MAGENTA,
-        "score_key": "STOCHASTIC SPACE",
-        "desc": "Statistics — Balance falling samples inside the shrinking confidence interval.",
+        "score_key": "ASTEROIDS",
+        "mode_2p": "CO-OP",
+        "desc": "360-degree vector thruster shooter — Split boulders, warp dodge & alien saucers.",
+    },
+    {
+        "id": "Frogger",
+        "label": "FROGGER",
+        "badge": "1P / 2P",
+        "icon": "frogger",
+        "accent": (45, 240, 185),
+        "score_key": "FROGGER",
+        "mode_2p": "CO-OP",
+        "desc": "Cyber-highway & river hopper — Dodge racers, ride logs & fill all 5 lily pads.",
+    },
+    {
+        "id": "Light Cycles",
+        "label": "LIGHT CYCLES",
+        "badge": "1P / 2P",
+        "icon": "light_cycles",
+        "accent": (50, 165, 255),
+        "score_key": "LIGHT CYCLES",
+        "mode_2p": "DUEL",
+        "desc": "Neon trail arena — Cut off rivals with turbo boost & glowing recharge orbs.",
+    },
+    {
+        "id": "Bomber Blast",
+        "label": "BOMBER BLAST",
+        "badge": "1P / 2P",
+        "icon": "bomber_blast",
+        "accent": (255, 105, 85),
+        "score_key": "BOMBER BLAST",
+        "mode_2p": "BATTLE",
+        "desc": "Tactical grid bomb arena — Chain-react crates, stack flame upgrades & blast foes.",
     },
 ]
 
@@ -275,6 +297,95 @@ def draw_parade(surface, anim_state, sprite_x, frame_count):
             col = WHITE if seg == 0 else blend_color(GREEN, CYAN, seg / 8.0)
             draw_beveled_block(surface, pygame.Rect(sx, sy, 15, 15), col)
         if sprite_x < -260:
+            return 7, -150
+
+    elif anim_state == 7:
+        # Breakout paddle bouncing a glowing orb against neon bricks
+        sprite_x += 3.5
+        bx = int(sprite_x)
+        for bi, bcol in enumerate((RED, ORANGE, GOLD, GREEN)):
+            draw_beveled_block(surface, pygame.Rect(bx - 52 + bi * 26, ground_y - 36, 24, 10), bcol)
+        orb_y = ground_y - 16 - int(abs(math.sin(frame_count * 0.16)) * 12)
+        orb_x = bx + int(math.cos(frame_count * 0.08) * 28)
+        pygame.draw.rect(surface, CYAN, (bx - 24, ground_y - 9, 48, 8), border_radius=3)
+        pygame.draw.circle(surface, WHITE, (orb_x, orb_y), 4)
+        if sprite_x > WIDTH + 260:
+            return 8, WIDTH + 150
+
+    elif anim_state == 8:
+        # Space Invaders mini pixel alien patrol + defender shot
+        sprite_x -= 3.5
+        ix = int(sprite_x)
+        bob = 3 if (frame_count // 12) % 2 == 0 else 0
+        for idx_a, acol in enumerate((MAGENTA, CYAN, GREEN)):
+            ax = ix + idx_a * 42
+            ay = ground_y - 24 - bob
+            pygame.draw.rect(surface, acol, (ax - 9, ay - 5, 18, 10), border_radius=2)
+            pygame.draw.rect(surface, BG_VOID, (ax - 5, ay - 2, 3, 3))
+            pygame.draw.rect(surface, BG_VOID, (ax + 2, ay - 2, 3, 3))
+            pygame.draw.line(surface, acol, (ax - 7, ay + 5), (ax - 10, ay + 9), 2)
+            pygame.draw.line(surface, acol, (ax + 7, ay + 5), (ax + 10, ay + 9), 2)
+        if sprite_x < -260:
+            return 9, -150
+
+    elif anim_state == 9:
+        # Asteroids vector fighter weaving past a spinning boulder
+        sprite_x += 4
+        sx = int(sprite_x)
+        cy = ground_y - 18
+        ang = frame_count * 0.06
+        rx = sx + 75
+        rock = [(rx + math.cos(ang + i * 1.05) * 14, cy + math.sin(ang + i * 1.05) * 13) for i in range(6)]
+        pygame.draw.polygon(surface, MAGENTA, rock, 2)
+        ship = [(sx + 16, cy), (sx - 12, cy - 10), (sx - 6, cy), (sx - 12, cy + 10)]
+        pygame.draw.polygon(surface, CYAN, ship, 2)
+        if (frame_count // 8) % 2 == 0:
+            pygame.draw.circle(surface, GOLD, (sx + 36, cy), 3)
+        if sprite_x > WIDTH + 260:
+            return 10, WIDTH + 150
+
+    elif anim_state == 10:
+        # Frogger hopping left across the neon strip
+        sprite_x -= 3.5
+        fx = int(sprite_x)
+        hop = int(abs(math.sin(frame_count * 0.18)) * 14)
+        fy = ground_y - 12 - hop
+        pygame.draw.circle(surface, (45, 240, 185), (fx, fy), 10)
+        pygame.draw.circle(surface, GOLD, (fx - 6, fy - 4), 3)
+        pygame.draw.circle(surface, GOLD, (fx - 6, fy + 4), 3)
+        pygame.draw.rect(surface, RED, (fx + 56, ground_y - 20, 36, 16), border_radius=4)
+        pygame.draw.circle(surface, GOLD, (fx + 58, ground_y - 15), 2)
+        if sprite_x < -260:
+            return 11, -150
+
+    elif anim_state == 11:
+        # Light Cycles racing with glowing neon ribbons
+        sprite_x += 5.2
+        lx = int(sprite_x)
+        pygame.draw.line(surface, CYAN, (lx - 110, ground_y - 22), (lx, ground_y - 22), 4)
+        pygame.draw.rect(surface, WHITE, (lx - 3, ground_y - 25, 8, 6))
+        pygame.draw.line(surface, MAGENTA, (lx - 145, ground_y - 10), (lx - 36, ground_y - 10), 4)
+        pygame.draw.rect(surface, WHITE, (lx - 39, ground_y - 13, 8, 6))
+        if sprite_x > WIDTH + 280:
+            return 12, WIDTH + 150
+
+    elif anim_state == 12:
+        # Bomber Blast character dashing ahead of a ticking bomb
+        sprite_x -= 4
+        bx = int(sprite_x)
+        cy = ground_y - 16
+        # Bomber sprite
+        pygame.draw.circle(surface, CYAN, (bx, cy), 12)
+        pygame.draw.circle(surface, WHITE, (bx, cy), 12, 1)
+        pygame.draw.rect(surface, BG_VOID, (bx - 8, cy - 4, 12, 7), border_radius=2)
+        pygame.draw.rect(surface, GOLD, (bx - 6, cy - 2, 3, 3))
+        # Ticking bomb behind
+        bomb_x = bx + 54
+        b_rad = 10 + (2 if (frame_count // 6) % 2 == 0 else 0)
+        pygame.draw.circle(surface, (48, 54, 78), (bomb_x, cy + 2), b_rad)
+        pygame.draw.circle(surface, ORANGE, (bomb_x, cy + 2), b_rad, 2)
+        pygame.draw.circle(surface, GOLD if (frame_count // 4) % 2 == 0 else RED, (bomb_x + 7, cy - 10), 4)
+        if sprite_x < -260:
             return 1, -150
 
     return anim_state, sprite_x
@@ -304,10 +415,10 @@ def main():
     # Background starfield
     starfield = RetroStarfield(WIDTH, HEIGHT, count=110, direction="down")
 
-    # Build main menu cartridge buttons
-    retro_buttons = []
-    for i, item in enumerate(RETRO_CATALOG):
-        retro_buttons.append(
+    # Build main menu cartridge buttons (6 Retro Classics + 6 Arcade Legends)
+    left_buttons = []
+    for i, item in enumerate(RETRO_CATALOG_LEFT):
+        left_buttons.append(
             RetroButton(
                 58,
                 152 + i * 56,
@@ -324,17 +435,17 @@ def main():
             )
         )
 
-    edu_buttons = []
-    for i, item in enumerate(EDU_CATALOG):
-        edu_buttons.append(
+    right_buttons = []
+    for i, item in enumerate(RETRO_CATALOG_RIGHT):
+        right_buttons.append(
             RetroButton(
                 674,
-                162 + i * 64,
+                152 + i * 56,
                 548,
-                54,
+                48,
                 item["label"],
                 accent_color=item["accent"],
-                bg_color=(14, 30, 28),
+                bg_color=(24, 16, 40),
                 font=btn_font,
                 badge=item["badge"],
                 icon_key=item["icon"],
@@ -343,8 +454,8 @@ def main():
             )
         )
 
-    all_game_buttons = retro_buttons + edu_buttons
-    catalog_by_id = {item["id"]: item for item in RETRO_CATALOG + EDU_CATALOG}
+    all_game_buttons = left_buttons + right_buttons
+    catalog_by_id = {item["id"]: item for item in RETRO_CATALOG_LEFT + RETRO_CATALOG_RIGHT}
 
     # Bottom utility dock buttons
     mute_btn = RetroButton(40, 568, 175, 44, "AUDIO: ON", GREEN, (16, 30, 26), small_font)
@@ -434,23 +545,26 @@ def main():
             check_score_return("TETRIS", start_tetris(screen, is_muted, players, n1, n2))
         elif game_name == "Snakey":
             check_score_return("SNAKEY", start_snakey(screen, is_muted, players, n1, n2))
+        elif game_name == "Breakout":
+            check_score_return("BREAKOUT", start_breakout(screen, is_muted, players, n1, n2))
+        elif game_name == "Space Invaders":
+            check_score_return("SPACE INVADERS", start_space_invaders(screen, is_muted, players, n1, n2))
+        elif game_name == "Asteroids":
+            check_score_return("ASTEROIDS", start_asteroids(screen, is_muted, players, n1, n2))
+        elif game_name == "Frogger":
+            check_score_return("FROGGER", start_frogger(screen, is_muted, players, n1, n2))
+        elif game_name == "Light Cycles":
+            check_score_return("LIGHT CYCLES", start_light_cycles(screen, is_muted, players, n1, n2))
+        elif game_name == "Bomber Blast":
+            check_score_return("BOMBER BLAST", start_bomber_blast(screen, is_muted, players, n1, n2))
 
     def activate_game_by_id(game_id):
         nonlocal target_game, current_state
         target_game = game_id
-        retro_ids = {g["id"] for g in RETRO_CATALOG}
-        if game_id in retro_ids:
-            current_state = f"{game_id.upper()}_SELECT"
-        elif game_id == "Compute Core":
-            check_score_return("COMPUTE CORE", start_compute_core(screen, is_muted))
-        elif game_id == "Axiom Realm":
-            check_score_return("AXIOM REALM", start_axiom_realm(screen, is_muted))
-        elif game_id == "Market Matrix":
-            check_score_return("MARKET MATRIX", start_market_matrix(screen, is_muted))
-        elif game_id == "Optimize Engine":
-            check_score_return("OPTIMIZE ENGINE", start_optimize_engine(screen, is_muted))
-        elif game_id == "Stochastic Space":
-            check_score_return("STOCHASTIC SPACE", start_stochastic_space(screen, is_muted))
+        meta = catalog_by_id.get(game_id, {})
+        mode_2p = meta.get("mode_2p", "BATTLE")
+        sel_2p.text = f"2 PLAYERS {mode_2p}"
+        current_state = f"{game_id.upper()}_SELECT"
 
     def toggle_mute():
         nonlocal is_muted
@@ -495,12 +609,12 @@ def main():
                         selected_idx = (selected_idx - 1) % len(all_game_buttons)
                         audio.play_sfx("hover", is_muted)
                     elif event.key in (pygame.K_RIGHT, pygame.K_d):
-                        if selected_idx < len(retro_buttons):
-                            selected_idx = len(retro_buttons) + min(selected_idx, len(edu_buttons) - 1)
+                        if selected_idx < len(left_buttons):
+                            selected_idx = len(left_buttons) + min(selected_idx, len(right_buttons) - 1)
                             audio.play_sfx("hover", is_muted)
                     elif event.key in (pygame.K_LEFT, pygame.K_a):
-                        if selected_idx >= len(retro_buttons):
-                            selected_idx = selected_idx - len(retro_buttons)
+                        if selected_idx >= len(left_buttons):
+                            selected_idx = selected_idx - len(left_buttons)
                             audio.play_sfx("hover", is_muted)
                     elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
                         audio.play_click(is_muted)
@@ -710,14 +824,14 @@ def main():
             # Side tags inside marquee
             draw_retro_text(screen, "SYS: BLITZ OS v2.0", tiny_font, SLATE, topleft=(64, 26), shadow_offset=1)
             draw_retro_text(screen, "CREDITS: FREE PLAY", tiny_font, GREEN, topleft=(64, 48), shadow_offset=1)
-            draw_retro_text(screen, "11 MODULES LOADED", tiny_font, SLATE, topright=(WIDTH - 64, 26), shadow_offset=1)
+            draw_retro_text(screen, "12 RETRO GAMES", tiny_font, SLATE, topright=(WIDTH - 64, 26), shadow_offset=1)
             draw_retro_text(screen, "60 FPS // CRT MODE", tiny_font, MAGENTA, topright=(WIDTH - 64, 48), shadow_offset=1)
 
             # Two Column Panels
             left_panel = pygame.Rect(40, 120, 584, 386)
             right_panel = pygame.Rect(656, 120, 584, 386)
             draw_panel(screen, left_panel, bg_color=(11, 14, 28), border_color=CYAN, title="RETRO CLASSICS")
-            draw_panel(screen, right_panel, bg_color=(10, 22, 22), border_color=GREEN, title="EDUCATIONAL MODULES")
+            draw_panel(screen, right_panel, bg_color=(18, 12, 30), border_color=MAGENTA, title="ARCADE LEGENDS")
 
             # Hover tracking + keyboard highlight
             hovered_game = None

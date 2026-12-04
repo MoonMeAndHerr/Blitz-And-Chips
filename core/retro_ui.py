@@ -1,7 +1,7 @@
 """Shared retro CRT arcade UI components, effects, and drawing primitives.
 
 Provides a unified 1980s/90s neon arcade cabinet aesthetic across the main
-launcher and all 11 games while keeping rendering fast at a locked 60 FPS.
+launcher and all 12 games while keeping rendering fast at a locked 60 FPS.
 """
 
 import math
@@ -367,36 +367,57 @@ def draw_mini_game_icon(surface: pygame.Surface, icon_key: str, cx: int, cy: int
             c = WHITE if i == 3 else GREEN
             pygame.draw.rect(surface, c, (cx + dx - 3, cy + dy - 3, 6, 6))
         pygame.draw.circle(surface, RED, (cx + 10, cy - 5), 3)
-    elif icon_key == "compute_core":
-        pygame.draw.rect(surface, color, (cx - 7, cy - 7, 14, 14), 2)
-        pygame.draw.rect(surface, scale_color(color, 0.5), (cx - 3, cy - 3, 6, 6))
-        for off in (-4, 0, 4):
-            pygame.draw.line(surface, color, (cx + off, cy - 11), (cx + off, cy - 8), 2)
-            pygame.draw.line(surface, color, (cx + off, cy + 8), (cx + off, cy + 11), 2)
-            pygame.draw.line(surface, color, (cx - 11, cy + off), (cx - 8, cy + off), 2)
-            pygame.draw.line(surface, color, (cx + 8, cy + off), (cx + 11, cy + off), 2)
-    elif icon_key == "axiom_realm":
-        pygame.draw.circle(surface, PURPLE, (cx, cy), 10, 2)
-        pygame.draw.circle(surface, WHITE, (cx, cy), 4)
-        pygame.draw.line(surface, GREEN, (cx - 11, cy - 7), (cx + 11, cy - 7), 1)
-        pygame.draw.line(surface, RED, (cx - 11, cy + 7), (cx + 11, cy + 7), 1)
-    elif icon_key == "market_matrix":
-        pts = [(cx - 11, cy + 7), (cx - 5, cy + 1), (cx, cy + 4), (cx + 6, cy - 5), (cx + 11, cy - 8)]
-        pygame.draw.lines(surface, GREEN, False, pts, 2)
-        pygame.draw.circle(surface, WHITE, pts[-1], 2)
-    elif icon_key == "optimize_engine":
-        nodes = [(cx - 9, cy + 6), (cx, cy - 7), (cx + 9, cy + 6)]
-        pygame.draw.lines(surface, CYAN, True, nodes, 2)
-        for nx, ny in nodes:
-            pygame.draw.circle(surface, GOLD, (nx, ny), 3)
-    elif icon_key == "stochastic_space":
-        pts = []
-        for i in range(-10, 11, 2):
-            nx = cx + i
-            ny = cy + 8 - int(15 * math.exp(-(i * i) / 28.0))
-            pts.append((nx, ny))
-        pygame.draw.lines(surface, MAGENTA, False, pts, 2)
-        pygame.draw.line(surface, GREEN, (cx, cy - 8), (cx, cy + 9), 1)
+    elif icon_key == "breakout":
+        # Mini neon brick rows + paddle + ball
+        for i, col in enumerate((RED, ORANGE, GOLD)):
+            pygame.draw.rect(surface, col, (cx - 11 + i * 8, cy - 10, 6, 4))
+            pygame.draw.rect(surface, CYAN if i % 2 == 0 else MAGENTA, (cx - 11 + i * 8, cy - 4, 6, 4))
+        pygame.draw.circle(surface, WHITE, (cx + 2, cy + 3), 2)
+        pygame.draw.rect(surface, color, (cx - 9, cy + 8, 18, 3))
+    elif icon_key == "space_invaders":
+        # Classic pixel alien silhouette
+        pat = [
+            "..X...X..",
+            "...X.X...",
+            "..XXXXX..",
+            ".XX.X.XX.",
+            "XXXXXXXXX",
+            "X.XXXXX.X",
+            "X.X...X.X",
+        ]
+        ox, oy = cx - 9, cy - 7
+        for r, row in enumerate(pat):
+            for c, ch in enumerate(row):
+                if ch == "X":
+                    pygame.draw.rect(surface, color, (ox + c * 2, oy + r * 2, 2, 2))
+    elif icon_key == "asteroids":
+        # Jagged vector rock + tiny delta ship
+        pts = [(cx - 10, cy - 6), (cx - 2, cy - 11), (cx + 8, cy - 7), (cx + 11, cy + 2), (cx + 4, cy + 10), (cx - 7, cy + 8)]
+        pygame.draw.polygon(surface, color, pts, 2)
+        pygame.draw.polygon(surface, WHITE, [(cx + 2, cy - 4), (cx - 4, cy + 4), (cx + 5, cy + 3)], 1)
+    elif icon_key == "frogger":
+        # Pixel neon frog top-down
+        pygame.draw.rect(surface, color, (cx - 6, cy - 5, 12, 10), border_radius=2)
+        pygame.draw.rect(surface, scale_color(color, 0.75), (cx - 10, cy - 7, 4, 5))
+        pygame.draw.rect(surface, scale_color(color, 0.75), (cx + 6, cy - 7, 4, 5))
+        pygame.draw.rect(surface, scale_color(color, 0.75), (cx - 10, cy + 2, 4, 6))
+        pygame.draw.rect(surface, scale_color(color, 0.75), (cx + 6, cy + 2, 4, 6))
+        pygame.draw.rect(surface, GOLD, (cx - 4, cy - 6, 2, 2))
+        pygame.draw.rect(surface, GOLD, (cx + 2, cy - 6, 2, 2))
+    elif icon_key == "light_cycles":
+        # Two crisp neon 90-degree light ribbons
+        pygame.draw.lines(surface, CYAN, False, [(cx - 11, cy + 7), (cx - 2, cy + 7), (cx - 2, cy - 6), (cx + 6, cy - 6)], 2)
+        pygame.draw.lines(surface, MAGENTA, False, [(cx + 11, cy - 7), (cx + 11, cy + 2), (cx + 3, cy + 2), (cx + 3, cy + 9)], 2)
+        pygame.draw.rect(surface, WHITE, (cx + 5, cy - 7, 3, 3))
+        pygame.draw.rect(surface, WHITE, (cx + 2, cy + 8, 3, 3))
+    elif icon_key == "bomber_blast":
+        # Round pixel bomb + burning spark fuse
+        pygame.draw.circle(surface, (42, 46, 68), (cx - 1, cy + 2), 8)
+        pygame.draw.circle(surface, WHITE, (cx - 1, cy + 2), 8, 2)
+        pygame.draw.rect(surface, SLATE, (cx - 3, cy - 8, 4, 3))
+        pygame.draw.line(surface, GOLD, (cx + 1, cy - 8), (cx + 7, cy - 11), 2)
+        pygame.draw.circle(surface, ORANGE, (cx + 8, cy - 11), 3)
+        pygame.draw.circle(surface, WHITE, (cx + 8, cy - 11), 1)
 
 
 class RetroButton:
