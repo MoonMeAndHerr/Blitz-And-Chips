@@ -1,342 +1,946 @@
-import pygame
-import sys
-import random
-import math
-import database 
-import pong, starship, russian_roulette, pacman, tetris, snakey
-import compute_core, axiom_realm, market_matrix, optimize_engine, stochastic_space
+"""Blitz and Chips — Retro CRT Main Menu & Game Launcher."""
 
-pygame.init()
-pygame.mixer.init()
-database.init_db() 
+import math
+import sys
+import pygame
+
+from core import audio, database
+from core.retro_ui import (
+    BG_PANEL,
+    BG_PANEL_DARK,
+    BG_VOID,
+    CYAN,
+    DARK_SLATE,
+    GOLD,
+    GREEN,
+    MAGENTA,
+    ORANGE,
+    PURPLE,
+    RED,
+    SLATE,
+    WHITE,
+    RetroButton,
+    RetroStarfield,
+    apply_crt_overlay,
+    blend_color,
+    draw_beveled_block,
+    draw_panel,
+    draw_retro_text,
+    draw_synthwave_grid,
+    get_font,
+    is_crt_enabled,
+    scale_color,
+    set_crt_enabled,
+)
+from games.axiom_realm import start_game as start_axiom_realm
+from games.compute_core import start_game as start_compute_core
+from games.market_matrix import start_game as start_market_matrix
+from games.optimize_engine import start_game as start_optimize_engine
+from games.pacman import start_pacman
+from games.pong import start_pong
+from games.russian_roulette import start_roulette
+from games.snakey import start_snakey
+from games.starship import start_starship
+from games.stochastic_space import start_game as start_stochastic_space
+from games.tetris import start_tetris
 
 WIDTH, HEIGHT = 1280, 720
-screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("Hijoe's Arcade")
 
-# Colors
-BG_COLOR, TEXT_COLOR = (15, 15, 25), (255, 255, 255)
-BTN_COLOR, HOVER_COLOR = (45, 45, 85), (100, 100, 255)
-EXIT_COLOR, EXIT_HOVER = (150, 40, 40), (220, 60, 60)
-TITLE_COLOR, EDU_COLOR = (0, 255, 200), (40, 80, 60)
-EDU_HOVER, GOLD = (80, 160, 120), (255, 215, 0)
-WHITE = (255, 255, 255)
+RETRO_CATALOG = [
+    {
+        "id": "Pong",
+        "label": "PONG",
+        "badge": "1P / 2P",
+        "icon": "pong",
+        "accent": CYAN,
+        "score_key": None,
+        "desc": "Neon paddle showdown — 1P vs AI or 2P Battle with rally counter & angled shots.",
+    },
+    {
+        "id": "Starship",
+        "label": "STARSHIP",
+        "badge": "1P / 2P",
+        "icon": "starship",
+        "accent": (75, 195, 255),
+        "score_key": "STARSHIP",
+        "desc": "Co-op deep space survival — Collect golden stars and weave past spinning asteroids.",
+    },
+    {
+        "id": "Russian Roulette",
+        "label": "RUSSIAN ROULETTE",
+        "badge": "1P / 2P",
+        "icon": "russian_roulette",
+        "accent": RED,
+        "score_key": None,
+        "desc": "High-tension revolver duel — Coin toss, rotating cylinder, live survival odds.",
+    },
+    {
+        "id": "Pacman",
+        "label": "PACMAN",
+        "badge": "1P / 2P",
+        "icon": "pacman",
+        "accent": GOLD,
+        "score_key": "PACMAN",
+        "desc": "5-level neon maze chaser — Grab power pellets and hunt down scared ghosts.",
+    },
+    {
+        "id": "Tetris",
+        "label": "TETRIS",
+        "badge": "1P / 2P",
+        "icon": "tetris",
+        "accent": PURPLE,
+        "score_key": "TETRIS",
+        "desc": "Classic falling tetrominoes — Ghost drop guide, rising levels & 2P garbage attacks.",
+    },
+    {
+        "id": "Snakey",
+        "label": "SNAKEY",
+        "badge": "1P / 2P",
+        "icon": "snakey",
+        "accent": GREEN,
+        "score_key": "SNAKEY (NORMAL)",
+        "desc": "Normal & Hard head-swap modes — Solo, Split-Screen, or Royal Rumble arena.",
+    },
+]
 
-title_font = pygame.font.Font(None, 90)
-font = pygame.font.Font(None, 60) 
-btn_font = pygame.font.Font(None, 38)
-small_font = pygame.font.Font(None, 30)
+EDU_CATALOG = [
+    {
+        "id": "Compute Core",
+        "label": "COMPUTE CORE",
+        "badge": "COMP MATH",
+        "icon": "compute_core",
+        "accent": GREEN,
+        "score_key": "COMPUTE CORE",
+        "desc": "Computational Math — Route the core into the correct answer across 3 data lanes.",
+    },
+    {
+        "id": "Axiom Realm",
+        "label": "AXIOM REALM",
+        "badge": "PURE MATH",
+        "icon": "axiom_realm",
+        "accent": PURPLE,
+        "score_key": "AXIOM REALM",
+        "desc": "Pure Math — Pilot your plasma orb through TRUE or FALSE theorem energy gates.",
+    },
+    {
+        "id": "Market Matrix",
+        "label": "MARKET MATRIX",
+        "badge": "FIN MATH",
+        "icon": "market_matrix",
+        "accent": CYAN,
+        "score_key": "MARKET MATRIX",
+        "desc": "Financial Math — Trade Long/Short, manage spread fees & survive news flash crashes.",
+    },
+    {
+        "id": "Optimize Engine",
+        "label": "OPTIMIZE ENGINE",
+        "badge": "O.R.",
+        "icon": "optimize_engine",
+        "accent": ORANGE,
+        "score_key": "OPTIMIZE ENGINE",
+        "desc": "Operations Research — Select the MIN cost or MAX throughput lane on the fly.",
+    },
+    {
+        "id": "Stochastic Space",
+        "label": "STOCHASTIC SPACE",
+        "badge": "STATS",
+        "icon": "stochastic_space",
+        "accent": MAGENTA,
+        "score_key": "STOCHASTIC SPACE",
+        "desc": "Statistics — Balance falling samples inside the shrinking confidence interval.",
+    },
+]
 
-is_muted = False
-click_sound = None
-try:
-    pygame.mixer.music.load("bg_music.mp3")
-    pygame.mixer.music.set_volume(0.5)
-    pygame.mixer.music.play(-1)
-except: pass
-try:
-    click_sound = pygame.mixer.Sound("click.wav")
-    click_sound.set_volume(0.7)
-except: pass
 
-particles = []
-for _ in range(120):
-    particles.append([random.randint(0, WIDTH), random.randint(0, HEIGHT), random.uniform(1.0, 3.0), random.randint(2, 4)])
+def draw_parade(surface, anim_state, sprite_x, frame_count):
+    """Draw the signature animated retro character parade along the bottom strip."""
+    ground_y = HEIGHT - 22
+    pygame.draw.line(surface, (40, 48, 88), (24, ground_y + 4), (WIDTH - 24, ground_y + 4), 2)
 
-sprite_x, anim_state, frame_count = -150, 1, 0
+    if anim_state == 1:
+        # Pac-Man chased by Blinky & Clyde with dots
+        sprite_x += 4
+        for dx in range(40, 220, 32):
+            dot_x = int(sprite_x) + dx
+            if 30 < dot_x < WIDTH - 30:
+                pygame.draw.rect(surface, (255, 220, 160), (dot_x, ground_y - 16, 4, 4))
 
-class Button:
-    def __init__(self, x, y, width, height, text, default_color, hover_color, font=btn_font):
-        self.rect = pygame.Rect(x, y, width, height)
-        self.text, self.default_color, self.hover_color = text, default_color, hover_color
-        self.current_color, self.is_hovered, self.font = default_color, False, font
-    def draw(self, surface):
-        shadow = self.rect.copy(); shadow.y += 4
-        pygame.draw.rect(surface, (5, 5, 10), shadow, border_radius=12)
-        pygame.draw.rect(surface, self.current_color, self.rect, border_radius=12)
-        t_surf = self.font.render(self.text, True, TEXT_COLOR)
-        surface.blit(t_surf, t_surf.get_rect(center=self.rect.center))
-    def check_hover(self, pos):
-        self.is_hovered = self.rect.collidepoint(pos)
-        self.current_color = self.hover_color if self.is_hovered else self.default_color
+        for offset, g_col in ((-110, ORANGE), (-58, RED)):
+            gx = int(sprite_x + offset)
+            gy = ground_y - 14
+            pygame.draw.circle(surface, g_col, (gx, gy), 13)
+            pygame.draw.rect(surface, g_col, (gx - 13, gy, 26, 13))
+            # Wavy skirt feet
+            wobble = 2 if (frame_count // 6) % 2 == 0 else 0
+            for fx in (-9, 0, 9):
+                pygame.draw.circle(surface, g_col, (gx + fx, gy + 13 - wobble), 4)
+            # Eyes looking right
+            for ex in (-4, 6):
+                pygame.draw.circle(surface, WHITE, (gx + ex, gy - 3), 4)
+                pygame.draw.circle(surface, (30, 80, 255), (gx + ex + 2, gy - 3), 2)
 
-btn_w, btn_h, center_x, gap_x = 450, 55, WIDTH // 2, 30
-main_buttons = []
-retro_games = ["Pong", "Starship", "Russian Roulette", "Pacman", "Tetris", "Snakey"]
-edu_games = ["Compute Core (Comp Math)", "Axiom Realm (Pure Math)", "Market Matrix (Fin Math)", "Optimize Engine (O.R.)", "Stochastic Space (Stats)"]
+        mouth_angle = abs(math.sin(frame_count * 0.18)) * 38
+        px, py = int(sprite_x), ground_y - 14
+        pygame.draw.circle(surface, GOLD, (px, py), 17)
+        if mouth_angle > 3:
+            dy = int(20 * math.tan(math.radians(mouth_angle)))
+            pygame.draw.polygon(surface, BG_VOID, [(px, py), (px + 20, py - dy), (px + 20, py + dy)])
+        if sprite_x > WIDTH + 260:
+            return 2, WIDTH + 150
 
-start_y = 160
-y_gap = 65 
+    elif anim_state == 2:
+        # Starship blasting a retro asteroid
+        sprite_x -= 5
+        a_x, s_x = int(sprite_x - 160), int(sprite_x)
+        cy = ground_y - 16
+        # Jagged asteroid
+        ast_pts = [
+            (a_x, cy - 12),
+            (a_x + 14, cy - 15),
+            (a_x + 26, cy - 6),
+            (a_x + 22, cy + 12),
+            (a_x + 6, cy + 14),
+            (a_x - 4, cy + 4),
+        ]
+        pygame.draw.polygon(surface, (190, 60, 75), ast_pts)
+        pygame.draw.polygon(surface, (255, 130, 140), ast_pts, 2)
+        # Starship facing left
+        ship_pts = [(s_x - 20, cy), (s_x + 18, cy - 14), (s_x + 10, cy), (s_x + 18, cy + 14)]
+        pygame.draw.polygon(surface, CYAN, ship_pts)
+        pygame.draw.polygon(surface, WHITE, ship_pts, 1)
+        # Thruster flicker
+        fl = 8 + (frame_count % 6)
+        pygame.draw.polygon(surface, ORANGE, [(s_x + 14, cy - 5), (s_x + 14 + fl, cy), (s_x + 14, cy + 5)])
+        # Laser bolts
+        if (frame_count // 6) % 2 == 0:
+            pygame.draw.line(surface, GOLD, (s_x - 22, cy), (a_x + 26, cy), 3)
+            pygame.draw.line(surface, WHITE, (s_x - 22, cy), (a_x + 26, cy), 1)
+        if sprite_x < -280:
+            return 3, -150
 
-left_height = (len(retro_games) - 1) * y_gap + btn_h
-right_height = (len(edu_games) - 1) * y_gap + btn_h
-right_y_offset = (left_height - right_height) // 2 
+    elif anim_state == 3:
+        # Classic beveled Tetris blocks marching
+        sprite_x += 3
+        i_x = int(sprite_x)
+        for i in range(4):
+            draw_beveled_block(surface, pygame.Rect(i_x + i * 18, ground_y - 16, 18, 18), CYAN)
+        o_x = int(sprite_x - 95)
+        for i in range(2):
+            for j in range(2):
+                draw_beveled_block(surface, pygame.Rect(o_x + i * 18, ground_y - 34 + j * 18, 18, 18), GOLD)
+        t_x = int(sprite_x - 200)
+        for dx, dy in ((0, 0), (-18, 0), (18, 0), (0, -18)):
+            draw_beveled_block(surface, pygame.Rect(t_x + dx, ground_y - 16 + dy, 18, 18), PURPLE)
+        if sprite_x > WIDTH + 280:
+            return 4, WIDTH + 150
 
-for i, n in enumerate(retro_games): 
-    main_buttons.append(Button(center_x-btn_w-gap_x, start_y+(i*y_gap), btn_w, btn_h, n, BTN_COLOR, HOVER_COLOR))
-for i, n in enumerate(edu_games): 
-    main_buttons.append(Button(center_x+gap_x, start_y + right_y_offset + (i*y_gap), btn_w, btn_h, n, EDU_COLOR, EDU_HOVER))
+    elif anim_state == 4:
+        # Neon Pong mini-rally
+        sprite_x -= 4
+        p1_x, p2_x = int(sprite_x), int(sprite_x - 160)
+        ball_x = int(sprite_x - 80 + math.sin(frame_count * 0.12) * 68)
+        ball_y = ground_y - 16 + int(math.cos(frame_count * 0.24) * 6)
+        pygame.draw.rect(surface, MAGENTA, (p2_x, ground_y - 30, 8, 28), border_radius=2)
+        pygame.draw.rect(surface, CYAN, (p1_x, ground_y - 30, 8, 28), border_radius=2)
+        pygame.draw.rect(surface, WHITE, (ball_x - 4, ball_y - 4, 8, 8))
+        if sprite_x < -280:
+            return 5, -150
 
-exit_btn = Button(center_x - 100, HEIGHT - 140, 200, 50, "EXIT ARCADE", EXIT_COLOR, EXIT_HOVER, small_font)
-mute_btn = Button(30, HEIGHT - 140, 120, 50, "MUTE", EXIT_COLOR, EXIT_HOVER, small_font)
+    elif anim_state == 5:
+        # Spinning 6-chamber revolver cylinder
+        sprite_x += 3
+        c_x, c_y = int(sprite_x), ground_y - 18
+        pygame.draw.circle(surface, (85, 92, 115), (c_x, c_y), 19)
+        pygame.draw.circle(surface, WHITE, (c_x, c_y), 19, 2)
+        for i in range(6):
+            angle = math.radians(frame_count * 4.5 + i * 60)
+            cx = c_x + int(math.cos(angle) * 11)
+            cy = c_y + int(math.sin(angle) * 11)
+            pygame.draw.circle(surface, RED if i == 0 else BG_VOID, (cx, cy), 4)
+        pygame.draw.circle(surface, BG_VOID, (c_x, c_y), 3)
+        if sprite_x > WIDTH + 260:
+            return 6, WIDTH + 150
 
-sel_1p = Button(center_x - 150, 300, 300, 70, "1 Player", BTN_COLOR, HOVER_COLOR)
-sel_2p = Button(center_x - 150, 400, 300, 70, "2 Players Battle", BTN_COLOR, HOVER_COLOR)
-back_btn = Button(center_x - 100, 550, 200, 50, "BACK", EXIT_COLOR, EXIT_HOVER, small_font)
-pts_5 = Button(center_x - 150, 250, 300, 60, "First to 5", BTN_COLOR, HOVER_COLOR)
-pts_10 = Button(center_x - 150, 330, 300, 60, "First to 10", BTN_COLOR, HOVER_COLOR)
-pts_inf = Button(center_x - 150, 410, 300, 60, "Infinity", BTN_COLOR, HOVER_COLOR)
-cont_btn = Button(center_x - 150, HEIGHT - 120, 300, 50, "CONTINUE TO MENU", BTN_COLOR, HOVER_COLOR, small_font)
+    elif anim_state == 6:
+        # Pixel Snakey slithering left toward a pulsing apple
+        sprite_x -= 4
+        head_x = int(sprite_x)
+        apple_x = head_x - 75
+        pulse = 6 + int(abs(math.sin(frame_count * 0.15)) * 2)
+        pygame.draw.circle(surface, RED, (apple_x, ground_y - 14), pulse)
+        pygame.draw.rect(surface, GREEN, (apple_x - 1, ground_y - 23, 4, 4))
+        for seg in range(7):
+            sx = head_x + seg * 16
+            sy = ground_y - 20 + int(math.sin(frame_count * 0.25 + seg * 0.7) * 3)
+            col = WHITE if seg == 0 else blend_color(GREEN, CYAN, seg / 8.0)
+            draw_beveled_block(surface, pygame.Rect(sx, sy, 15, 15), col)
+        if sprite_x < -260:
+            return 1, -150
 
-current_state = "MAIN_MENU" 
-target_game, temp_players = "", 1
-p1_name, p2_name, active_input = "", "", 1
+    return anim_state, sprite_x
 
-pending_game = ""
-pending_score = 0
-hs_name = ""
-sb_message = ""
 
-clock = pygame.time.Clock() 
+def main():
+    pygame.init()
+    try:
+        pygame.mixer.init()
+    except Exception:
+        pass
 
-def check_score_return(game_id, score_returned):
-    global current_state, pending_game, pending_score, hs_name, sb_message
-    if score_returned is not None:
-        
-        # --> ADDED: Unpacks the tuple from Snakey so we have 2 distinct scoreboards <--
-        if isinstance(score_returned, tuple):
-            pending_game = score_returned[0]
-            pending_score = score_returned[1]
-        else:
-            pending_game = game_id.upper()
-            pending_score = score_returned
-            
-        if database.is_high_score(pending_game, pending_score):
-            current_state = "NEW_HIGH_SCORE"
-            hs_name = ""
-        else:
-            current_state = "SCOREBOARD"
-            sb_message = "SORRY, YOU DIDN'T MAKE IT INTO THE SCOREBOARD"
-    else:
-        current_state = "MAIN_MENU"
+    database.init_db()
+    audio.init_main_audio()
 
-running = True
-while running:
-    frame_count += 1
-    mouse_pos = pygame.mouse.get_pos()
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT: running = False
-        
-        if event.type == pygame.KEYDOWN and current_state == "NEW_HIGH_SCORE":
-            if event.key == pygame.K_RETURN and hs_name.strip() != "":
-                database.add_score(pending_game, hs_name.strip(), pending_score)
+    screen = pygame.display.set_mode((WIDTH, HEIGHT))
+    pygame.display.set_caption("Blitz and Chips — Retro Arcade")
+    clock = pygame.time.Clock()
+
+    # Fonts
+    title_font = get_font(54, bold=True)
+    sub_title_font = get_font(44, bold=True)
+    btn_font = get_font(26, bold=True)
+    small_font = get_font(20, bold=True)
+    tiny_font = get_font(17, bold=False)
+
+    # Background starfield
+    starfield = RetroStarfield(WIDTH, HEIGHT, count=110, direction="down")
+
+    # Build main menu cartridge buttons
+    retro_buttons = []
+    for i, item in enumerate(RETRO_CATALOG):
+        retro_buttons.append(
+            RetroButton(
+                58,
+                152 + i * 56,
+                548,
+                48,
+                item["label"],
+                accent_color=item["accent"],
+                bg_color=(16, 20, 42),
+                font=btn_font,
+                badge=item["badge"],
+                icon_key=item["icon"],
+                description=item["desc"],
+                action_id=item["id"],
+            )
+        )
+
+    edu_buttons = []
+    for i, item in enumerate(EDU_CATALOG):
+        edu_buttons.append(
+            RetroButton(
+                674,
+                162 + i * 64,
+                548,
+                54,
+                item["label"],
+                accent_color=item["accent"],
+                bg_color=(14, 30, 28),
+                font=btn_font,
+                badge=item["badge"],
+                icon_key=item["icon"],
+                description=item["desc"],
+                action_id=item["id"],
+            )
+        )
+
+    all_game_buttons = retro_buttons + edu_buttons
+    catalog_by_id = {item["id"]: item for item in RETRO_CATALOG + EDU_CATALOG}
+
+    # Bottom utility dock buttons
+    mute_btn = RetroButton(40, 568, 175, 44, "AUDIO: ON", GREEN, (16, 30, 26), small_font)
+    crt_btn = RetroButton(228, 568, 155, 44, "CRT: ON", CYAN, (16, 24, 40), small_font)
+    hof_btn = RetroButton(396, 568, 198, 44, "HALL OF FAME", GOLD, (32, 26, 14), small_font)
+    exit_btn = RetroButton(1055, 568, 185, 44, "EXIT ARCADE", RED, (40, 14, 18), small_font)
+
+    # Sub-screen buttons
+    cx = WIDTH // 2
+    sel_1p = RetroButton(cx - 210, 278, 420, 68, "1 PLAYER ARCADE", CYAN, (16, 24, 48), get_font(30))
+    sel_2p = RetroButton(cx - 210, 366, 420, 68, "2 PLAYERS BATTLE", MAGENTA, (38, 16, 44), get_font(30))
+    back_btn = RetroButton(cx - 125, 496, 250, 50, "BACK TO MENU", RED, (40, 16, 20), small_font)
+
+    pts_5 = RetroButton(cx - 200, 248, 400, 58, "FIRST TO 5 POINTS", CYAN, (16, 24, 48), get_font(28))
+    pts_10 = RetroButton(cx - 200, 322, 400, 58, "FIRST TO 10 POINTS", GOLD, (34, 28, 16), get_font(28))
+    pts_inf = RetroButton(cx - 200, 396, 400, 58, "ENDLESS RALLY", PURPLE, (28, 18, 46), get_font(28))
+
+    cont_btn = RetroButton(cx - 165, 622, 330, 48, "RETURN TO MENU", CYAN, (16, 24, 48), small_font)
+    prev_sb_btn = RetroButton(120, 118, 140, 42, "< PREV", GOLD, (32, 26, 14), small_font)
+    next_sb_btn = RetroButton(WIDTH - 260, 118, 140, 42, "NEXT >", GOLD, (32, 26, 14), small_font)
+
+    # Menu state
+    is_muted = False
+    current_state = "MAIN_MENU"
+    target_game = ""
+    temp_players = 1
+    p1_name, p2_name = "", ""
+    active_input = 1
+    selected_idx = 0
+
+    pending_game = "STARSHIP"
+    pending_score = 0
+    hs_name = ""
+    sb_message = ""
+    sb_game_idx = 0
+    sb_return_from_hof = False
+
+    # Cache top score per game for fast footer preview
+    top_score_cache = {}
+
+    def refresh_top_score_cache():
+        top_score_cache.clear()
+        for g_name in database.SCOREBOARD_GAMES:
+            rows = database.get_top_10(g_name)
+            top_score_cache[g_name] = rows[0] if rows else None
+
+    refresh_top_score_cache()
+
+    sprite_x = -150
+    anim_state = 1
+    frame_count = 0
+
+    def check_score_return(game_id, score_returned):
+        nonlocal current_state, pending_game, pending_score, hs_name, sb_message, sb_game_idx, sb_return_from_hof
+        sb_return_from_hof = False
+        if score_returned is not None:
+            if isinstance(score_returned, tuple):
+                pending_game = score_returned[0]
+                pending_score = score_returned[1]
+            else:
+                pending_game = game_id.upper()
+                pending_score = score_returned
+
+            if pending_game in database.SCOREBOARD_GAMES:
+                sb_game_idx = database.SCOREBOARD_GAMES.index(pending_game)
+
+            if database.is_high_score(pending_game, pending_score):
+                current_state = "NEW_HIGH_SCORE"
+                hs_name = ""
+                audio.play_sfx("levelup", is_muted)
+            else:
                 current_state = "SCOREBOARD"
-                sb_message = "SCORE SAVED! YOU MADE THE TOP 10!"
-            elif event.key == pygame.K_BACKSPACE:
-                hs_name = hs_name[:-1]
-            else:
-                if len(hs_name) < 12: hs_name += event.unicode
-                
-        elif event.type == pygame.KEYDOWN and current_state == "NAME_INPUT":
-            if event.key == pygame.K_RETURN:
-                if active_input == 1: active_input = 2
-                else: 
-                    if p1_name == "": p1_name = "Player 1"
-                    if p2_name == "": p2_name = "Player 2"
-                    
-                    if target_game == "Pong": current_state = "PONG_POINTS"
-                    else:
-                        if target_game == "Starship": check_score_return("STARSHIP", starship.start_starship(screen, is_muted, 2, p1_name, p2_name))
-                        elif target_game == "Russian Roulette": russian_roulette.start_roulette(screen, is_muted, 2, p1_name, p2_name); current_state = "MAIN_MENU"
-                        elif target_game == "Pacman": check_score_return("PACMAN", pacman.start_pacman(screen, is_muted, 2, p1_name, p2_name))
-                        elif target_game == "Tetris": check_score_return("TETRIS", tetris.start_tetris(screen, is_muted, 2, p1_name, p2_name))
-                        elif target_game == "Snakey": check_score_return("SNAKEY", snakey.start_snakey(screen, is_muted, 2, p1_name, p2_name))
-                        current_state = "MAIN_MENU"
-                        
-            elif event.key == pygame.K_BACKSPACE:
-                if active_input == 1: p1_name = p1_name[:-1]
-                else: p2_name = p2_name[:-1]
-            elif event.key == pygame.K_TAB: active_input = 2 if active_input == 1 else 1
-            elif event.key == pygame.K_ESCAPE: current_state = f"{target_game.upper()}_SELECT"
-            else:
-                if len(p1_name if active_input == 1 else p2_name) < 10:
-                    if active_input == 1: p1_name += event.unicode
-                    else: p2_name += event.unicode
-
-        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            if click_sound and not is_muted: click_sound.play()
-
-            if mute_btn.is_hovered:
-                is_muted = not is_muted
-                if is_muted: pygame.mixer.music.pause()
-                else: pygame.mixer.music.unpause()
-
-            if current_state == "MAIN_MENU":
-                if exit_btn.is_hovered: running = False
-                for b in main_buttons:
-                    if b.is_hovered:
-                        target_game = b.text.split(" (")[0]
-                        if target_game in retro_games: current_state = f"{target_game.upper()}_SELECT"
-                        elif target_game == "Compute Core": check_score_return("COMPUTE CORE", compute_core.start_game(screen, is_muted))
-                        elif target_game == "Axiom Realm": check_score_return("AXIOM REALM", axiom_realm.start_game(screen, is_muted))
-                        elif target_game == "Market Matrix": check_score_return("MARKET MATRIX", market_matrix.start_game(screen, is_muted))
-                        elif target_game == "Optimize Engine": check_score_return("OPTIMIZE ENGINE", optimize_engine.start_game(screen, is_muted))
-                        elif target_game == "Stochastic Space": check_score_return("STOCHASTIC SPACE", stochastic_space.start_game(screen, is_muted))
-
-            elif "_SELECT" in current_state:
-                if back_btn.is_hovered: current_state = "MAIN_MENU"
-                elif sel_1p.is_hovered:
-                    temp_players, p1_name, p2_name = 1, "Player 1", "AI"
-                    if target_game == "Pong": current_state = "PONG_POINTS"
-                    else:
-                        if target_game == "Starship": check_score_return("STARSHIP", starship.start_starship(screen, is_muted, 1, p1_name, p2_name))
-                        elif target_game == "Russian Roulette": russian_roulette.start_roulette(screen, is_muted, 1, p1_name, p2_name); current_state = "MAIN_MENU"
-                        elif target_game == "Pacman": check_score_return("PACMAN", pacman.start_pacman(screen, is_muted, 1, p1_name, p2_name))
-                        elif target_game == "Tetris": check_score_return("TETRIS", tetris.start_tetris(screen, is_muted, 1, p1_name, p2_name))
-                        elif target_game == "Snakey": check_score_return("SNAKEY", snakey.start_snakey(screen, is_muted, 1, p1_name, p2_name))
-                elif sel_2p.is_hovered:
-                    temp_players, p1_name, p2_name, active_input = 2, "", "", 1
-                    current_state = "NAME_INPUT"
-
-            elif current_state == "PONG_POINTS":
-                if back_btn.is_hovered: current_state = "NAME_INPUT" if temp_players == 2 else "PONG_SELECT"
-                elif pts_5.is_hovered: pong.start_pong(screen, is_muted, temp_players, 5, p1_name, p2_name); current_state = "MAIN_MENU"
-                elif pts_10.is_hovered: pong.start_pong(screen, is_muted, temp_players, 10, p1_name, p2_name); current_state = "MAIN_MENU"
-                elif pts_inf.is_hovered: pong.start_pong(screen, is_muted, temp_players, 0, p1_name, p2_name); current_state = "MAIN_MENU"
-                
-            elif current_state == "SCOREBOARD":
-                if cont_btn.is_hovered: current_state = "MAIN_MENU"
-
-    # --- BACKGROUND DRAWING ---
-    screen.fill(BG_COLOR)
-    for p in particles:
-        p[1] += p[2] 
-        p[0] += math.sin(frame_count * 0.02 + p[2]) * 0.5 
-        if p[1] > HEIGHT: p[1], p[0] = -10, random.randint(0, WIDTH)
-        pygame.draw.circle(screen, (0, 150, 200), (int(p[0]), int(p[1])), p[3] + 2)
-        pygame.draw.circle(screen, (200, 255, 255), (int(p[0]), int(p[1])), p[3])
-    
-    # --- FOREGROUND UI DRAWING ---
-    if current_state == "MAIN_MENU":
-        title_surf = title_font.render("HIJOE'S ARCADE", True, TITLE_COLOR)
-        screen.blit(title_surf, title_surf.get_rect(center=(center_x, 60)))
-        screen.blit(small_font.render("RETRO CLASSICS", True, (150, 150, 150)), (center_x-btn_w-gap_x, 135))
-        screen.blit(small_font.render("EDUCATIONAL MODULES", True, (150, 150, 150)), (center_x+gap_x, 135))
-        for b in main_buttons: b.check_hover(mouse_pos); b.draw(screen)
-        exit_btn.check_hover(mouse_pos); exit_btn.draw(screen)
-        mute_btn.check_hover(mouse_pos); mute_btn.draw(screen)
-        
-    elif current_state == "NAME_INPUT":
-        title_surf = title_font.render("ENTER PLAYER NAMES", True, TITLE_COLOR)
-        screen.blit(title_surf, title_surf.get_rect(center=(center_x, 100)))
-        for i, (n, act) in enumerate([(p1_name, 1), (p2_name, 2)]):
-            c = HOVER_COLOR if active_input == act else BTN_COLOR
-            pygame.draw.rect(screen, c, (center_x-250, 250+(i*100), 500, 60), border_radius=10)
-            display_text = f"P{act}: {n}"
-            if active_input == act and pygame.time.get_ticks() % 1000 < 500: display_text += "|"
-            screen.blit(btn_font.render(display_text, True, TEXT_COLOR), (center_x-230, 265+(i*100)))
-        screen.blit(small_font.render("Type name, press ENTER to advance", True, (150, 150, 150)), (center_x-180, 480))
-        
-    elif "_SELECT" in current_state or current_state == "PONG_POINTS":
-        title_surf = title_font.render(target_game.upper(), True, TITLE_COLOR)
-        screen.blit(title_surf, title_surf.get_rect(center=(center_x, 150)))
-        if "POINTS" in current_state:
-            for b in [pts_5, pts_10, pts_inf, back_btn]: b.check_hover(mouse_pos); b.draw(screen)
+                sb_message = f"FINAL SCORE: {pending_score:,}  —  DID NOT REACH TOP 10"
         else:
-            for b in [sel_1p, sel_2p, back_btn]: b.check_hover(mouse_pos); b.draw(screen)
+            current_state = "MAIN_MENU"
 
-    elif current_state == "NEW_HIGH_SCORE":
-        title_surf = title_font.render("NEW HIGH SCORE!", True, GOLD)
-        screen.blit(title_surf, title_surf.get_rect(center=(center_x, 150)))
-        score_surf = font.render(f"SCORE ACHIEVED: {pending_score}", True, WHITE)
-        screen.blit(score_surf, score_surf.get_rect(center=(center_x, 250)))
-        
-        pygame.draw.rect(screen, HOVER_COLOR, (center_x-250, 350, 500, 60), border_radius=10)
-        display_text = f"NAME: {hs_name}"
-        if pygame.time.get_ticks() % 1000 < 500: display_text += "|"
-        screen.blit(btn_font.render(display_text, True, TEXT_COLOR), (center_x-230, 365))
-        screen.blit(small_font.render("Type your name and press ENTER to save to the Hall of Fame", True, (150, 150, 150)), (center_x-320, 450))
+    def launch_retro_game(game_name, players, n1, n2):
+        nonlocal current_state
+        if game_name == "Starship":
+            check_score_return("STARSHIP", start_starship(screen, is_muted, players, n1, n2))
+        elif game_name == "Russian Roulette":
+            start_roulette(screen, is_muted, players, n1, n2)
+            current_state = "MAIN_MENU"
+        elif game_name == "Pacman":
+            check_score_return("PACMAN", start_pacman(screen, is_muted, players, n1, n2))
+        elif game_name == "Tetris":
+            check_score_return("TETRIS", start_tetris(screen, is_muted, players, n1, n2))
+        elif game_name == "Snakey":
+            check_score_return("SNAKEY", start_snakey(screen, is_muted, players, n1, n2))
 
-    elif current_state == "SCOREBOARD":
-        title_surf = title_font.render(f"{pending_game} TOP 10", True, GOLD)
-        screen.blit(title_surf, title_surf.get_rect(center=(center_x, 80)))
-        
-        if sb_message:
-            msg_color = GOLD if "SAVED" in sb_message else (255, 100, 100)
-            msg_surf = small_font.render(sb_message, True, msg_color)
-            screen.blit(msg_surf, msg_surf.get_rect(center=(center_x, 140)))
-            
-        top_10 = database.get_top_10(pending_game)
-        for i, (name, s) in enumerate(top_10):
-            color = WHITE if i > 2 else (GOLD if i==0 else ((192,192,192) if i==1 else (205, 127, 50)))
-            screen.blit(btn_font.render(f"{i+1}.", True, color), (center_x - 300, 180 + i*40))
-            screen.blit(btn_font.render(name, True, color), (center_x - 200, 180 + i*40))
-            screen.blit(btn_font.render(str(s), True, color), (center_x + 150, 180 + i*40))
-            
-        cont_btn.check_hover(mouse_pos); cont_btn.draw(screen)
+    def activate_game_by_id(game_id):
+        nonlocal target_game, current_state
+        target_game = game_id
+        retro_ids = {g["id"] for g in RETRO_CATALOG}
+        if game_id in retro_ids:
+            current_state = f"{game_id.upper()}_SELECT"
+        elif game_id == "Compute Core":
+            check_score_return("COMPUTE CORE", start_compute_core(screen, is_muted))
+        elif game_id == "Axiom Realm":
+            check_score_return("AXIOM REALM", start_axiom_realm(screen, is_muted))
+        elif game_id == "Market Matrix":
+            check_score_return("MARKET MATRIX", start_market_matrix(screen, is_muted))
+        elif game_id == "Optimize Engine":
+            check_score_return("OPTIMIZE ENGINE", start_optimize_engine(screen, is_muted))
+        elif game_id == "Stochastic Space":
+            check_score_return("STOCHASTIC SPACE", start_stochastic_space(screen, is_muted))
 
-    # --- BOTTOM SCREEN ANIMATION PARADE ---
-    if current_state in ["MAIN_MENU", "_SELECT", "NAME_INPUT"]:
-        ground_y = HEIGHT - 30
-        if anim_state == 1:
-            sprite_x += 4
-            c_x = sprite_x - 120
-            pygame.draw.circle(screen, (255, 150, 0), (int(c_x), ground_y - 10), 15)
-            pygame.draw.rect(screen, (255, 150, 0), (int(c_x) - 15, ground_y - 10, 30, 15))
-            pygame.draw.circle(screen, (255, 255, 255), (int(c_x) - 5, ground_y - 15), 5)
-            pygame.draw.circle(screen, (255, 255, 255), (int(c_x) + 7, ground_y - 15), 5)
-            pygame.draw.circle(screen, (0, 0, 255), (int(c_x) - 3, ground_y - 15), 2)
-            pygame.draw.circle(screen, (0, 0, 255), (int(c_x) + 9, ground_y - 15), 2)
-            b_x = sprite_x - 60
-            pygame.draw.circle(screen, (255, 0, 0), (int(b_x), ground_y - 10), 15)
-            pygame.draw.rect(screen, (255, 0, 0), (int(b_x) - 15, ground_y - 10, 30, 15))
-            pygame.draw.circle(screen, (255, 255, 255), (int(b_x) - 5, ground_y - 15), 5)
-            pygame.draw.circle(screen, (255, 255, 255), (int(b_x) + 7, ground_y - 15), 5)
-            pygame.draw.circle(screen, (0, 0, 255), (int(b_x) - 3, ground_y - 15), 2)
-            pygame.draw.circle(screen, (0, 0, 255), (int(b_x) + 9, ground_y - 15), 2)
-            mouth_angle = abs(math.sin(frame_count * 0.15)) * 40
-            pygame.draw.circle(screen, (255, 255, 0), (int(sprite_x), ground_y - 10), 20)
-            p1, p2, p3 = (int(sprite_x), ground_y - 10), (int(sprite_x) + 25, ground_y - 10 - int(25 * math.tan(math.radians(mouth_angle)))), (int(sprite_x) + 25, ground_y - 10 + int(25 * math.tan(math.radians(mouth_angle))))
-            pygame.draw.polygon(screen, BG_COLOR, [p1, p2, p3])
-            if sprite_x > WIDTH + 300: anim_state, sprite_x = 2, WIDTH + 150
-        elif anim_state == 2:
-            sprite_x -= 5
-            a_x, s_x = sprite_x - 150, sprite_x
-            pygame.draw.rect(screen, (200, 50, 50), (int(a_x), ground_y - 30, 30, 30), border_radius=6)
-            pygame.draw.polygon(screen, (0, 200, 255), [(int(s_x)-20, ground_y-15), (int(s_x)+20, ground_y-30), (int(s_x)+20, ground_y)])
-            if (frame_count // 8) % 2 == 0: pygame.draw.line(screen, (255, 215, 0), (int(s_x)-20, ground_y-15), (int(a_x)+30, ground_y-15), 3)
-            if sprite_x < -300: anim_state, sprite_x = 3, -150
-        elif anim_state == 3:
-            sprite_x += 3
-            i_x = sprite_x
-            for i in range(4): pygame.draw.rect(screen, (0, 255, 255), (int(i_x) + i*20, ground_y - 20, 20, 20)); pygame.draw.rect(screen, (0, 0, 0), (int(i_x) + i*20, ground_y - 20, 20, 20), 2)
-            o_x = sprite_x - 100
-            for i in range(2):
-                for j in range(2): pygame.draw.rect(screen, (255, 255, 0), (int(o_x) + i*20, ground_y - 40 + j*20, 20, 20)); pygame.draw.rect(screen, (0, 0, 0), (int(o_x) + i*20, ground_y - 40 + j*20, 20, 20), 2)
-            t_x = sprite_x - 220
-            for dx, dy in [(0, 0), (-20, 0), (20, 0), (0, -20)]: pygame.draw.rect(screen, (128, 0, 128), (int(t_x) + dx, ground_y - 20 + dy, 20, 20)); pygame.draw.rect(screen, (0, 0, 0), (int(t_x) + dx, ground_y - 20 + dy, 20, 20), 2)
-            if sprite_x > WIDTH + 300: anim_state, sprite_x = 4, WIDTH + 150
-        elif anim_state == 4:
-            sprite_x -= 4
-            p1_x, p2_x = sprite_x, sprite_x - 150
-            ball_x, ball_y = sprite_x - 75 + math.sin(frame_count * 0.1) * 70, ground_y - 15
-            pygame.draw.rect(screen, (255, 255, 255), (int(p2_x), ground_y - 30, 10, 30))
-            pygame.draw.rect(screen, (0, 255, 255), (int(p1_x), ground_y - 30, 10, 30))
-            pygame.draw.circle(screen, (255, 255, 255), (int(ball_x), int(ball_y)), 6)
-            if sprite_x < -300: anim_state, sprite_x = 5, -150
-        elif anim_state == 5:
-            sprite_x += 3
-            c_x, c_y = int(sprite_x), ground_y - 25
-            pygame.draw.circle(screen, (100, 100, 100), (c_x, c_y), 25); pygame.draw.circle(screen, (60, 60, 60), (c_x, c_y), 25, 3)
-            for i in range(6):
-                angle = math.radians(frame_count * 4 + i * 60)
-                cham_x, cham_y = c_x + int(math.cos(angle) * 14), c_y + int(math.sin(angle) * 14)
-                pygame.draw.circle(screen, (255, 50, 50) if i == 0 else (30, 30, 30), (cham_x, cham_y), 6)
-            pygame.draw.circle(screen, (40, 40, 40), (c_x, c_y), 4)
-            if sprite_x > WIDTH + 300: anim_state, sprite_x = 1, -150
+    def toggle_mute():
+        nonlocal is_muted
+        is_muted = not is_muted
+        audio.set_main_music_muted(is_muted)
+        mute_btn.text = "AUDIO: OFF" if is_muted else "AUDIO: ON"
+        mute_btn.accent_color = RED if is_muted else GREEN
+        mute_btn.bg_color = (40, 14, 18) if is_muted else (16, 30, 26)
 
-    pygame.display.flip()
-    clock.tick(60)
+    def toggle_crt():
+        new_val = not is_crt_enabled()
+        set_crt_enabled(new_val)
+        crt_btn.text = "CRT: ON" if new_val else "CRT: OFF"
+        crt_btn.accent_color = CYAN if new_val else SLATE
 
-pygame.quit()
-sys.exit()
+    running = True
+    while running:
+        frame_count += 1
+        mouse_pos = pygame.mouse.get_pos()
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+
+            # --- KEYBOARD HANDLING ---
+            if event.type == pygame.KEYDOWN:
+                if current_state == "MAIN_MENU":
+                    if event.key == pygame.K_m:
+                        toggle_mute()
+                    elif event.key == pygame.K_c:
+                        toggle_crt()
+                    elif event.key == pygame.K_h:
+                        audio.play_click(is_muted)
+                        sb_return_from_hof = True
+                        pending_game = database.SCOREBOARD_GAMES[sb_game_idx]
+                        sb_message = "BLITZ AND CHIPS ALL-TIME LEADERBOARDS  (< / > TO BROWSE)"
+                        current_state = "SCOREBOARD"
+                    elif event.key in (pygame.K_DOWN, pygame.K_s):
+                        selected_idx = (selected_idx + 1) % len(all_game_buttons)
+                        audio.play_sfx("hover", is_muted)
+                    elif event.key in (pygame.K_UP, pygame.K_w):
+                        selected_idx = (selected_idx - 1) % len(all_game_buttons)
+                        audio.play_sfx("hover", is_muted)
+                    elif event.key in (pygame.K_RIGHT, pygame.K_d):
+                        if selected_idx < len(retro_buttons):
+                            selected_idx = len(retro_buttons) + min(selected_idx, len(edu_buttons) - 1)
+                            audio.play_sfx("hover", is_muted)
+                    elif event.key in (pygame.K_LEFT, pygame.K_a):
+                        if selected_idx >= len(retro_buttons):
+                            selected_idx = selected_idx - len(retro_buttons)
+                            audio.play_sfx("hover", is_muted)
+                    elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                        audio.play_click(is_muted)
+                        activate_game_by_id(all_game_buttons[selected_idx].action_id)
+                    elif event.key == pygame.K_ESCAPE:
+                        running = False
+
+                elif current_state == "NEW_HIGH_SCORE":
+                    if event.key == pygame.K_RETURN and hs_name.strip() != "":
+                        database.add_score(pending_game, hs_name.strip(), pending_score)
+                        refresh_top_score_cache()
+                        audio.play_sfx("score", is_muted)
+                        current_state = "SCOREBOARD"
+                        sb_message = f"SCORE SAVED! {hs_name.strip().upper()} ENTERED THE HALL OF FAME!"
+                    elif event.key == pygame.K_BACKSPACE:
+                        hs_name = hs_name[:-1]
+                    elif event.key == pygame.K_ESCAPE:
+                        current_state = "MAIN_MENU"
+                    else:
+                        if event.unicode.isprintable() and len(hs_name) < 12:
+                            hs_name += event.unicode
+
+                elif current_state == "NAME_INPUT":
+                    if event.key == pygame.K_RETURN:
+                        if active_input == 1:
+                            active_input = 2
+                            audio.play_sfx("hover", is_muted)
+                        else:
+                            n1 = p1_name.strip() or "Player 1"
+                            n2 = p2_name.strip() or "Player 2"
+                            p1_name, p2_name = n1, n2
+                            audio.play_click(is_muted)
+                            if target_game == "Pong":
+                                current_state = "PONG_POINTS"
+                            else:
+                                launch_retro_game(target_game, 2, p1_name, p2_name)
+                    elif event.key == pygame.K_BACKSPACE:
+                        if active_input == 1:
+                            p1_name = p1_name[:-1]
+                        else:
+                            p2_name = p2_name[:-1]
+                    elif event.key == pygame.K_TAB:
+                        active_input = 2 if active_input == 1 else 1
+                    elif event.key == pygame.K_ESCAPE:
+                        audio.play_sfx("back", is_muted)
+                        current_state = f"{target_game.upper()}_SELECT"
+                    else:
+                        if event.unicode.isprintable():
+                            if active_input == 1 and len(p1_name) < 10:
+                                p1_name += event.unicode
+                            elif active_input == 2 and len(p2_name) < 10:
+                                p2_name += event.unicode
+
+                elif "_SELECT" in current_state:
+                    if event.key == pygame.K_ESCAPE:
+                        audio.play_sfx("back", is_muted)
+                        current_state = "MAIN_MENU"
+                    elif event.key == pygame.K_1:
+                        audio.play_click(is_muted)
+                        temp_players, p1_name, p2_name = 1, "Player 1", "AI"
+                        if target_game == "Pong":
+                            current_state = "PONG_POINTS"
+                        else:
+                            launch_retro_game(target_game, 1, p1_name, p2_name)
+                    elif event.key == pygame.K_2:
+                        audio.play_click(is_muted)
+                        temp_players, p1_name, p2_name, active_input = 2, "", "", 1
+                        current_state = "NAME_INPUT"
+
+                elif current_state == "PONG_POINTS":
+                    if event.key == pygame.K_ESCAPE:
+                        audio.play_sfx("back", is_muted)
+                        current_state = "NAME_INPUT" if temp_players == 2 else "PONG_SELECT"
+
+                elif current_state == "SCOREBOARD":
+                    if event.key in (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_SPACE):
+                        audio.play_sfx("back", is_muted)
+                        current_state = "MAIN_MENU"
+                    elif event.key in (pygame.K_LEFT, pygame.K_a):
+                        sb_game_idx = (sb_game_idx - 1) % len(database.SCOREBOARD_GAMES)
+                        pending_game = database.SCOREBOARD_GAMES[sb_game_idx]
+                        if sb_return_from_hof:
+                            sb_message = "BLITZ AND CHIPS ALL-TIME LEADERBOARDS  (< / > TO BROWSE)"
+                        audio.play_sfx("hover", is_muted)
+                    elif event.key in (pygame.K_RIGHT, pygame.K_d):
+                        sb_game_idx = (sb_game_idx + 1) % len(database.SCOREBOARD_GAMES)
+                        pending_game = database.SCOREBOARD_GAMES[sb_game_idx]
+                        if sb_return_from_hof:
+                            sb_message = "BLITZ AND CHIPS ALL-TIME LEADERBOARDS  (< / > TO BROWSE)"
+                        audio.play_sfx("hover", is_muted)
+
+            # --- MOUSE HANDLING ---
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if current_state == "MAIN_MENU":
+                    if mute_btn.is_hovered:
+                        toggle_mute()
+                        audio.play_click(is_muted)
+                    elif crt_btn.is_hovered:
+                        audio.play_click(is_muted)
+                        toggle_crt()
+                    elif hof_btn.is_hovered:
+                        audio.play_click(is_muted)
+                        sb_return_from_hof = True
+                        pending_game = database.SCOREBOARD_GAMES[sb_game_idx]
+                        sb_message = "BLITZ AND CHIPS ALL-TIME LEADERBOARDS  (< / > TO BROWSE)"
+                        current_state = "SCOREBOARD"
+                    elif exit_btn.is_hovered:
+                        audio.play_sfx("back", is_muted)
+                        running = False
+                    else:
+                        for idx, b in enumerate(all_game_buttons):
+                            if b.is_hovered:
+                                selected_idx = idx
+                                audio.play_click(is_muted)
+                                activate_game_by_id(b.action_id)
+                                break
+
+                elif "_SELECT" in current_state:
+                    if back_btn.is_hovered:
+                        audio.play_sfx("back", is_muted)
+                        current_state = "MAIN_MENU"
+                    elif sel_1p.is_hovered:
+                        audio.play_click(is_muted)
+                        temp_players, p1_name, p2_name = 1, "Player 1", "AI"
+                        if target_game == "Pong":
+                            current_state = "PONG_POINTS"
+                        else:
+                            launch_retro_game(target_game, 1, p1_name, p2_name)
+                    elif sel_2p.is_hovered:
+                        audio.play_click(is_muted)
+                        temp_players, p1_name, p2_name, active_input = 2, "", "", 1
+                        current_state = "NAME_INPUT"
+
+                elif current_state == "PONG_POINTS":
+                    if back_btn.is_hovered:
+                        audio.play_sfx("back", is_muted)
+                        current_state = "NAME_INPUT" if temp_players == 2 else "PONG_SELECT"
+                    elif pts_5.is_hovered:
+                        audio.play_click(is_muted)
+                        start_pong(screen, is_muted, temp_players, 5, p1_name, p2_name)
+                        current_state = "MAIN_MENU"
+                    elif pts_10.is_hovered:
+                        audio.play_click(is_muted)
+                        start_pong(screen, is_muted, temp_players, 10, p1_name, p2_name)
+                        current_state = "MAIN_MENU"
+                    elif pts_inf.is_hovered:
+                        audio.play_click(is_muted)
+                        start_pong(screen, is_muted, temp_players, 0, p1_name, p2_name)
+                        current_state = "MAIN_MENU"
+
+                elif current_state == "SCOREBOARD":
+                    if cont_btn.is_hovered:
+                        audio.play_click(is_muted)
+                        current_state = "MAIN_MENU"
+                    elif prev_sb_btn.is_hovered:
+                        audio.play_sfx("hover", is_muted)
+                        sb_game_idx = (sb_game_idx - 1) % len(database.SCOREBOARD_GAMES)
+                        pending_game = database.SCOREBOARD_GAMES[sb_game_idx]
+                    elif next_sb_btn.is_hovered:
+                        audio.play_sfx("hover", is_muted)
+                        sb_game_idx = (sb_game_idx + 1) % len(database.SCOREBOARD_GAMES)
+                        pending_game = database.SCOREBOARD_GAMES[sb_game_idx]
+
+        # ================= BACKGROUND =================
+        screen.fill(BG_VOID)
+        starfield.update_and_draw(screen, frame_count, speed_mult=0.8)
+        draw_synthwave_grid(screen, 520, frame_count * 0.015, color=(42, 26, 86))
+
+        # ================= FOREGROUND UI =================
+        if current_state == "MAIN_MENU":
+            # Marquee Header Box
+            header_rect = pygame.Rect(40, 14, WIDTH - 80, 92)
+            draw_panel(screen, header_rect, bg_color=(12, 15, 32), border_color=CYAN)
+
+            # Animated subtle neon rainbow bar across marquee top
+            bar_colors = [CYAN, PURPLE, MAGENTA, GOLD, GREEN]
+            seg_w = (header_rect.width - 20) // len(bar_colors)
+            for idx, col in enumerate(bar_colors):
+                pulse = 0.65 + 0.35 * math.sin(frame_count * 0.08 + idx * 0.9)
+                pygame.draw.rect(
+                    screen,
+                    scale_color(col, pulse),
+                    (header_rect.left + 10 + idx * seg_w, header_rect.top + 6, seg_w - 4, 3),
+                )
+
+            draw_retro_text(
+                screen,
+                "BLITZ AND CHIPS",
+                title_font,
+                CYAN,
+                center=(cx, 51),
+                shadow_offset=3,
+                glow=True,
+            )
+
+            blink = (frame_count // 32) % 2 == 0
+            sub_col = GOLD if blink else SLATE
+            draw_retro_text(
+                screen,
+                "*  RETRO ARCADE CABINET  //  INSERT COIN OR SELECT A CARTRIDGE  *",
+                tiny_font,
+                sub_col,
+                center=(cx, 88),
+                shadow_offset=1,
+            )
+
+            # Side tags inside marquee
+            draw_retro_text(screen, "SYS: BLITZ OS v2.0", tiny_font, SLATE, topleft=(64, 26), shadow_offset=1)
+            draw_retro_text(screen, "CREDITS: FREE PLAY", tiny_font, GREEN, topleft=(64, 48), shadow_offset=1)
+            draw_retro_text(screen, "11 MODULES LOADED", tiny_font, SLATE, topright=(WIDTH - 64, 26), shadow_offset=1)
+            draw_retro_text(screen, "60 FPS // CRT MODE", tiny_font, MAGENTA, topright=(WIDTH - 64, 48), shadow_offset=1)
+
+            # Two Column Panels
+            left_panel = pygame.Rect(40, 120, 584, 386)
+            right_panel = pygame.Rect(656, 120, 584, 386)
+            draw_panel(screen, left_panel, bg_color=(11, 14, 28), border_color=CYAN, title="RETRO CLASSICS")
+            draw_panel(screen, right_panel, bg_color=(10, 22, 22), border_color=GREEN, title="EDUCATIONAL MODULES")
+
+            # Hover tracking + keyboard highlight
+            hovered_game = None
+            for idx, b in enumerate(all_game_buttons):
+                if b.check_hover(mouse_pos):
+                    audio.play_sfx("hover", is_muted)
+                if b.is_hovered:
+                    selected_idx = idx
+                    hovered_game = b
+                b.is_selected = idx == selected_idx
+                b.draw(screen, frame_count)
+
+            active_btn = hovered_game if hovered_game else all_game_buttons[selected_idx]
+            active_meta = catalog_by_id[active_btn.action_id]
+
+            # Info Ticker Bar
+            info_rect = pygame.Rect(40, 518, WIDTH - 80, 38)
+            pygame.draw.rect(screen, (10, 12, 24), info_rect, border_radius=6)
+            pygame.draw.rect(screen, scale_color(active_meta["accent"], 0.75), info_rect, 1, border_radius=6)
+            draw_retro_text(
+                screen,
+                f"[{active_meta['label']}]  {active_meta['desc']}",
+                tiny_font,
+                WHITE,
+                midleft=(56, info_rect.centery),
+                shadow_offset=1,
+            )
+
+            # Live Top-1 Score badge on right of info bar
+            sk = active_meta.get("score_key")
+            if sk and top_score_cache.get(sk):
+                champ, pts = top_score_cache[sk]
+                hs_text = f"HI-SCORE: {champ.upper()} ({pts:,})"
+                draw_retro_text(screen, hs_text, tiny_font, GOLD, midright=(WIDTH - 56, info_rect.centery), shadow_offset=1)
+            else:
+                draw_retro_text(screen, "VERSUS DUEL MODE", tiny_font, SLATE, midright=(WIDTH - 56, info_rect.centery), shadow_offset=1)
+
+            # Bottom Control Dock
+            for util_btn in (mute_btn, crt_btn, hof_btn, exit_btn):
+                if util_btn.check_hover(mouse_pos):
+                    audio.play_sfx("hover", is_muted)
+                util_btn.draw(screen, frame_count)
+
+            draw_retro_text(
+                screen,
+                "ARROWS/MOUSE  |  [M] MUTE  |  [C] CRT  |  [H] SCORES",
+                tiny_font,
+                SLATE,
+                center=(824, 590),
+                shadow_offset=1,
+            )
+
+        elif "_SELECT" in current_state or current_state == "PONG_POINTS":
+            modal = pygame.Rect(cx - 320, 105, 640, 470)
+            meta = catalog_by_id.get(target_game, {"accent": CYAN, "desc": ""})
+            accent = meta["accent"]
+            draw_panel(screen, modal, bg_color=BG_PANEL_DARK, border_color=accent, title="CARTRIDGE SETUP")
+
+            draw_retro_text(
+                screen,
+                target_game.upper(),
+                title_font,
+                accent,
+                center=(cx, 170),
+                shadow_offset=3,
+                glow=True,
+            )
+            sub_txt = "CHOOSE WINNING POINT LIMIT" if "POINTS" in current_state else "SELECT NUMBER OF PLAYERS"
+            draw_retro_text(screen, sub_txt, small_font, GOLD, center=(cx, 218))
+
+            btns = [pts_5, pts_10, pts_inf, back_btn] if "POINTS" in current_state else [sel_1p, sel_2p, back_btn]
+            for b in btns:
+                if b.check_hover(mouse_pos):
+                    audio.play_sfx("hover", is_muted)
+                b.draw(screen, frame_count)
+
+            draw_retro_text(screen, meta["desc"], tiny_font, SLATE, center=(cx, 600), shadow_offset=1)
+
+        elif current_state == "NAME_INPUT":
+            modal = pygame.Rect(cx - 340, 110, 680, 440)
+            draw_panel(screen, modal, bg_color=BG_PANEL_DARK, border_color=MAGENTA, title="2P VERSUS SETUP")
+
+            draw_retro_text(
+                screen,
+                "ENTER PLAYER NAMES",
+                sub_title_font,
+                CYAN,
+                center=(cx, 178),
+                shadow_offset=3,
+                glow=True,
+            )
+
+            for i, (name_val, act, col) in enumerate(((p1_name, 1, CYAN), (p2_name, 2, GREEN))):
+                is_act = active_input == act
+                box = pygame.Rect(cx - 250, 238 + i * 98, 500, 64)
+                fill = blend_color(BG_PANEL, col, 0.22) if is_act else BG_PANEL
+                pygame.draw.rect(screen, fill, box, border_radius=8)
+                pygame.draw.rect(screen, WHITE if is_act else scale_color(col, 0.6), box, 2, border_radius=8)
+
+                cursor = "_" if (is_act and (frame_count // 22) % 2 == 0) else ""
+                draw_retro_text(
+                    screen,
+                    f"PLAYER {act}:",
+                    small_font,
+                    col,
+                    midleft=(box.left + 18, box.centery),
+                )
+                draw_retro_text(
+                    screen,
+                    f"{name_val}{cursor}",
+                    get_font(28, bold=True),
+                    WHITE,
+                    midleft=(box.left + 155, box.centery),
+                )
+
+            draw_retro_text(
+                screen,
+                "TYPE NAME   |   [TAB] SWITCH   |   [ENTER] CONTINUE   |   [ESC] BACK",
+                tiny_font,
+                GOLD,
+                center=(cx, 488),
+            )
+
+        elif current_state == "NEW_HIGH_SCORE":
+            modal = pygame.Rect(cx - 360, 115, 720, 450)
+            draw_panel(screen, modal, bg_color=(18, 15, 30), border_color=GOLD, title="HALL OF FAME")
+
+            draw_retro_text(
+                screen,
+                "NEW HIGH SCORE!",
+                title_font,
+                GOLD,
+                center=(cx, 188),
+                shadow_offset=3,
+                glow=True,
+            )
+            draw_retro_text(
+                screen,
+                f"{pending_game}   //   SCORE: {pending_score:,}",
+                get_font(30, bold=True),
+                CYAN,
+                center=(cx, 255),
+            )
+
+            box = pygame.Rect(cx - 250, 315, 500, 68)
+            pygame.draw.rect(screen, (24, 22, 46), box, border_radius=8)
+            pygame.draw.rect(screen, GOLD, box, 2, border_radius=8)
+            cursor = "_" if (frame_count // 20) % 2 == 0 else ""
+            draw_retro_text(
+                screen,
+                f"INITIALS / NAME: {hs_name}{cursor}",
+                get_font(28, bold=True),
+                WHITE,
+                midleft=(box.left + 22, box.centery),
+            )
+            draw_retro_text(
+                screen,
+                "TYPE YOUR NAME AND PRESS [ENTER] TO SAVE TO LEADERBOARD",
+                tiny_font,
+                SLATE,
+                center=(cx, 435),
+            )
+
+        elif current_state == "SCOREBOARD":
+            board_rect = pygame.Rect(105, 36, WIDTH - 210, 566)
+            draw_panel(screen, board_rect, bg_color=BG_PANEL_DARK, border_color=GOLD, title="HALL OF FAME")
+
+            draw_retro_text(
+                screen,
+                f"{pending_game}  TOP 10",
+                sub_title_font,
+                GOLD,
+                center=(cx, 82),
+                shadow_offset=3,
+                glow=True,
+            )
+
+            if prev_sb_btn.check_hover(mouse_pos):
+                audio.play_sfx("hover", is_muted)
+            if next_sb_btn.check_hover(mouse_pos):
+                audio.play_sfx("hover", is_muted)
+            prev_sb_btn.draw(screen, frame_count)
+            next_sb_btn.draw(screen, frame_count)
+
+            if sb_message:
+                msg_col = GREEN if "SAVED" in sb_message else (GOLD if "BROWSE" in sb_message else RED)
+                draw_retro_text(screen, sb_message, tiny_font, msg_col, center=(cx, 138))
+
+            # Table header
+            hdr_y = 178
+            draw_retro_text(screen, "RANK", tiny_font, CYAN, midleft=(225, hdr_y))
+            draw_retro_text(screen, "PLAYER", tiny_font, CYAN, midleft=(340, hdr_y))
+            draw_retro_text(screen, "SCORE", tiny_font, CYAN, midright=(WIDTH - 225, hdr_y))
+            pygame.draw.line(screen, DARK_SLATE, (205, hdr_y + 18), (WIDTH - 205, hdr_y + 18), 2)
+
+            top_10 = database.get_top_10(pending_game)
+            rank_colors = [GOLD, (210, 220, 235), (218, 145, 75)]
+            row_font = get_font(24, bold=True)
+            for i, (name, sc) in enumerate(top_10):
+                ry = 216 + i * 37
+                if i % 2 == 0:
+                    pygame.draw.rect(screen, (16, 20, 38), (205, ry - 15, WIDTH - 410, 32), border_radius=4)
+                col = rank_colors[i] if i < 3 else WHITE
+                rank_lbl = f"#{i + 1:02d}"
+                draw_retro_text(screen, rank_lbl, row_font, col, midleft=(225, ry))
+                draw_retro_text(screen, str(name), row_font, col, midleft=(340, ry))
+                draw_retro_text(screen, f"{sc:,}", row_font, col, midright=(WIDTH - 225, ry))
+
+            if cont_btn.check_hover(mouse_pos):
+                audio.play_sfx("hover", is_muted)
+            cont_btn.draw(screen, frame_count)
+
+        # ================= BOTTOM CHARACTER PARADE =================
+        if current_state == "MAIN_MENU" or "_SELECT" in current_state or current_state in ("NAME_INPUT", "PONG_POINTS"):
+            anim_state, sprite_x = draw_parade(screen, anim_state, sprite_x, frame_count)
+
+        apply_crt_overlay(screen)
+        pygame.display.flip()
+        clock.tick(60)
+
+    pygame.quit()
+    sys.exit()
+
+
+if __name__ == "__main__":
+    main()
